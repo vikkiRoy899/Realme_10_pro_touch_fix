@@ -19,10 +19,10 @@ jobs:
 
       - name: Clone Kernel and Device Trees
         run: |
-          git clone --depth=1 -b lineage-23.0 https://github.com/LineageOS/android_kernel_realme_sm6375 kernel
-          git clone --depth=1 -b lineage-23.0 https://github.com/LineageOS/android_device_realme_luigi device_luigi
-          git clone --depth=1 -b lineage-23.0 https://github.com/LineageOS/android_device_realme_sm6375-common device_common
-
+          git clone --depth=1 -b lineage-24.0 https://github.com/LineageOS/android_kernel_realme_sm6375 kernel
+          git clone --depth=1 -b lineage-24.0 https://github.com/LineageOS/android_device_realme_luigi device_luigi
+          git clone --depth=1 -b lineage-24.0 https://github.com/LineageOS/android_device_realme_sm6375-common device_common
+      
       - name: Patch ILITEK SPI Clock (4 MHz) & Defconfig
         run: |
           cd kernel
