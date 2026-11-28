@@ -10,7 +10,12 @@ jobs:
       - name: Install dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio python3 git curl zstd clang lld llvm gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu device-tree-compiler
+          sudo apt-get install -y bc bison flex libssl-dev libelf-dev cpio python3 git curl zstd gcc-aarch64-linux-gnu binutils-aarch64-linux-gnu device-tree-compiler
+
+      - name: Download AOSP Clang (r547379)
+        run: |
+          mkdir -p clang
+          curl -sL "https://android.googlesource.com/platform/prebuilts/clang/host/linux-x86/+archive/refs/heads/main/clang-r547379.tar.gz" | tar -xz -C clang
 
       - name: Clone Kernel and Device Trees
         run: |
@@ -18,11 +23,14 @@ jobs:
           git clone --depth=1 -b lineage-23.0 https://github.com/LineageOS/android_device_realme_luigi device_luigi
           git clone --depth=1 -b lineage-23.0 https://github.com/LineageOS/android_device_realme_sm6375-common device_common
 
-      - name: Detect Defconfig & Enable ILITEK7807S
+      - name: Patch ILITEK SPI Clock (4 MHz) & Defconfig
         run: |
           cd kernel
+          # Cap SPI clock to 4 MHz for replaced ILI7807S panels
+          sed -i 's/ilits->spi->max_speed_hz = freq\[num\];/ilits->spi->max_speed_hz = 4000000;/' drivers/input/touchscreen/oplus_touchscreen_v2/ilitek/ilitek7807s/ili7807s_qcom.c
+          grep -n "max_speed_hz =" drivers/input/touchscreen/oplus_touchscreen_v2/ilitek/ilitek7807s/ili7807s_qcom.c
+
           DEFCONFIG=$(grep -rh "TARGET_KERNEL_CONFIG" ../device_luigi ../device_common | sed 's/.*[:+]=//' | tr '\n' ' ' | xargs)
-          echo "Detected DEFCONFIG: $DEFCONFIG"
           echo "DEFCONFIG=$DEFCONFIG" >> $GITHUB_ENV
 
           cat << 'EOF' > arch/arm64/configs/vendor/ilitek.config
@@ -33,16 +41,13 @@ jobs:
 
       - name: Build Kernel
         run: |
+          export PATH="$PWD/clang/bin:$PATH"
           cd kernel
           make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG vendor/ilitek.config
-          make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- Image dtbs
-          
+          make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- Image
 
       - name: Upload Built Kernel Image
         uses: actions/upload-artifact@v4
         with:
-          name: luigi-ilitek-kernel
-          path: |
-            kernel/out/arch/arm64/boot/Image
-            kernel/out/arch/arm64/boot/dts/qcom/*.dtb
-            kernel/out/arch/arm64/boot/dts/qcom/*.dtbo
+          name: luigi-ilitek-4mhz-kernel
+          path: kernel/out/arch/arm64/boot/Image
