@@ -21,21 +21,22 @@ jobs:
       - name: Detect Defconfig & Enable ILITEK7807S
         run: |
           cd kernel
-          DEFCONFIG=$(grep -rh "TARGET_KERNEL_CONFIG" ../device_luigi ../device_common | head -n1 | awk -F':=' '{print $2}' | xargs)
+          DEFCONFIG=$(grep -rh "TARGET_KERNEL_CONFIG" ../device_luigi ../device_common | sed 's/.*[:+]=//' | tr '\n' ' ' | xargs)
           echo "Detected DEFCONFIG: $DEFCONFIG"
           echo "DEFCONFIG=$DEFCONFIG" >> $GITHUB_ENV
 
-          # Enable OPLUS Touchpanel + ILITEK 7807S in defconfig
-          CFG_PATH="arch/arm64/configs/$DEFCONFIG"
-          echo "CONFIG_TOUCHPANEL_OPLUS=y" >> "$CFG_PATH"
-          echo "CONFIG_TOUCHPANEL_ILITEK=y" >> "$CFG_PATH"
-          echo "CONFIG_TOUCHPANEL_ILITEK_ILITEK7807S=y" >> "$CFG_PATH"
+          cat << 'EOF' > arch/arm64/configs/vendor/ilitek.config
+          CONFIG_TOUCHPANEL_OPLUS=y
+          CONFIG_TOUCHPANEL_ILITEK=y
+          CONFIG_TOUCHPANEL_ILITEK_ILITEK7807S=y
+          EOF
 
       - name: Build Kernel
         run: |
           cd kernel
-          make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG
+          make O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- $DEFCONFIG vendor/ilitek.config
           make -j$(nproc) O=out ARCH=arm64 CC=clang LD=ld.lld LLVM=1 LLVM_IAS=1 CROSS_COMPILE=aarch64-linux-gnu- Image dtbs
+          
 
       - name: Upload Built Kernel Image
         uses: actions/upload-artifact@v4
